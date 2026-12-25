@@ -169,10 +169,12 @@ public final class RUAccent: RussianStressing {
         //    internal "+"-before form (BEFORE normalize, which deletes U+0301), then preserve those
         //    marks through the pipeline (the word carries "+", so _process_accent skips it). This is
         //    an explicit addition over upstream (whose normalize strips both marks).
-        let (canonical, hasUserMark) = ManualStress.canonicalize(text)
+        let (canonical, _) = ManualStress.canonicalize(text)
 
-        let internalForm = try pipeline.processAllInternal(
-            canonical, preserveUserPlus: hasUserMark)
+        // 1.6.0 span-based pipeline. User marks are hidden from the model text by
+        // `AccentTextAnalysis` (so the whole token is left untouched), which preserves them without
+        // the old normalize-preserving-plus special case.
+        let internalForm = try pipeline.processAllInternal160(canonical)
 
         // 2. Render the internal "+"-before-vowel form into the requested notation.
         return Notation.render(internalForm, as: notation)

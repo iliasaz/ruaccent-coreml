@@ -23,6 +23,8 @@ final class AccentRunner {
 
     /// The model's fixed sequence length (`input_ids` shape `[1, 48]`).
     static let fixedLength = 48
+    /// `max_position_embeddings - 2` (BOS/EOS); upstream 1.6.0 leaves longer words untouched.
+    static let maxWordLength = fixedLength - 2
 
     /// The render-stress score threshold (`render_stress`: `score >= 0.55`).
     static let scoreThreshold = 0.55
@@ -91,16 +93,45 @@ final class AccentRunner {
     /// `put_accent(word)`: tokenize the lowercased word, run the model, render `"+"` onto the
     /// original-cased word. Returns the stressed `"+"`-form string.
     func putAccent(_ word: String) throws -> String {
+        guard word.unicodeScalars.count <= AccentRunner.maxWordLength else { return word }
         let enc = tokenizer.encode(word)
         let probs = try probabilities(inputIds: enc.inputIds)
         return AccentRunner.putAccent(word: word, probs: probs)
     }
 
-    /// Pure decode (no model): `render_stress` exactly as upstream — build the output by emitting
-    /// a `"+"` immediately before `word[i-1]` for each firing model index, using the **original**
-    /// scalar positions (Python indexes the immutable `list(text)` snapshot via `i-1`, prepending
-    /// `"+"` to that element). Implemented as a position→prefix map to be insertion-order-safe.
+    /// Pure decode (no model): RUAccent 1.6.0's one-primary-stress rule. The model may mark several
+    /// characters; upstream keeps only the most confident `STRESS_PRIMARY` candidate. Positions
+    /// skip BOS/EOS and map model index `i` to word scalar `i-1` (the original-cased word snapshot).
     static func putAccent(word: String, probs: [[Double]]) -> String {
+        let scalars = Array(word.unicodeScalars)
+        guard scalars.count <= maxWordLength else { return word }
+        var bestPosition: Int?
+        var bestScore = -Double.infinity
+        if probs.count > 2 {
+            for i in 1..<(probs.count - 1) {
+                let row = probs[i]
+                let labelIndex = CoreMLSupport.argmax(row)
+                guard labelIndex == 1, // STRESS_PRIMARY
+                      row[labelIndex] >= scoreThreshold else { continue }
+                let target = i - 1
+                guard target >= 0, target < scalars.count else { continue }
+                if row[labelIndex] >= bestScore {
+                    bestScore = row[labelIndex]
+                    bestPosition = target
+                }
+            }
+        }
+        guard let bestPosition else { return word }
+        var out = String.UnicodeScalarView()
+        for (idx, sc) in scalars.enumerated() {
+            if idx == bestPosition { out.append("+") }
+            out.append(sc)
+        }
+        return String(out)
+    }
+
+    /// Old pre-1.6 decode, kept only for callers that explicitly need parity with the old port.
+    static func legacyPutAccent(word: String, probs: [[Double]]) -> String {
         let scalars = Array(word.unicodeScalars)
         var prefixPlus = [Bool](repeating: false, count: scalars.count)
         for i in 0..<probs.count {

@@ -11,6 +11,11 @@ struct StressUsageGateRunner: StressUsageGate {
     func stressUsages(forSentence sentence: String) throws -> [String] {
         try runner.predictStressUsage(sentence).map(\.label)
     }
+    func stressUsageSpans(forSentence sentence: String) throws -> [LabelSpan] {
+        try runner.predictStressUsage(sentence).map {
+            LabelSpan(label: $0.label, start: $0.start, end: $0.end)
+        }
+    }
 }
 
 /// M4 adapter: `predict_yo_homographs` → entity labels.
@@ -18,6 +23,11 @@ struct YoGateRunner: YoGate {
     let runner: YoRunner
     func yoPredictions(forSentence sentence: String) throws -> [String] {
         try runner.predictYoHomographs(sentence).map(\.label)
+    }
+    func yoPredictionSpans(forSentence sentence: String) throws -> [LabelSpan] {
+        try runner.predictYoHomographs(sentence).map {
+            LabelSpan(label: $0.label, start: $0.start, end: $0.end)
+        }
     }
 }
 

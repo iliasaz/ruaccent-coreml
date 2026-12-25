@@ -1,5 +1,12 @@
 import Foundation
 
+/// A model label with its scalar span in the sentence that was fed to the model.
+struct LabelSpan {
+    let label: String
+    let start: Int
+    let end: Int
+}
+
 /// The four neural operations the internal orchestrator depends on, abstracted so the
 /// pipeline can be driven by the real CoreML runners *or* by deterministic stand-ins in tests
 /// (and so `Configuration` can disable individual models — see `Disabled*` below).
@@ -19,12 +26,24 @@ import Foundation
 protocol StressUsageGate {
     /// `predict_stress_usage(sentence)` → `["NO_STRESS" | "PUNCT" | "STRESS", …]` (entity labels).
     func stressUsages(forSentence sentence: String) throws -> [String]
+    /// The same labels with model spans — used by the 1.6 span-based pipeline.
+    func stressUsageSpans(forSentence sentence: String) throws -> [LabelSpan]
+}
+
+extension StressUsageGate {
+    func stressUsageSpans(forSentence sentence: String) throws -> [LabelSpan] { [] }
 }
 
 /// M4 — per-word yo gate. Returns one label per word-group over the **lowercased** sentence.
 protocol YoGate {
     /// `predict_yo_homographs(sentence.lower())` → `["NO_YO" | "PUNCT" | "YO", …]` (entity labels).
     func yoPredictions(forSentence sentence: String) throws -> [String]
+    /// The same labels with model spans — used by the 1.6 span-based pipeline.
+    func yoPredictionSpans(forSentence sentence: String) throws -> [LabelSpan]
+}
+
+extension YoGate {
+    func yoPredictionSpans(forSentence sentence: String) throws -> [LabelSpan] { [] }
 }
 
 /// M2 — omograph cross-encoder. Picks one stress-marked variant per omograph.

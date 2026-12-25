@@ -9,7 +9,7 @@ on-device TTS) behind a small protocol, and usable standalone.
 - Platforms: **macOS 15+ / iOS 18+, arm64**.
 - No network at runtime; models + a packed dictionary ship on-device.
 - Status: **complete and shipping.** All four models are converted and running on
-  device, 58 tests / 7 suites pass, and end-to-end golden parity against the Python
+  device, 68 tests / 9 suites pass, and end-to-end golden parity against the Python
   reference is **52/52** (`InternalPipelineTests.endToEndGoldenParity`). It is the
   Russian stress path in `chatterbox-coreml`'s multilingual pipeline.
   [`docs/MIGRATION_PLAN.md`](docs/MIGRATION_PLAN.md) records how it got there.
@@ -30,6 +30,12 @@ restores `ё`. Default notation is `U+0301` *after* the vowel (TTS convention);
 
 Consumers depend on the `RussianStressing` protocol so a dictionary-only fallback can
 be swapped for the full model path.
+
+The sentence pipeline follows RUAccent 1.6.0: model text is built from a span-aware
+analysis, so original punctuation and unsupported characters survive and M3/M4 labels
+are matched to words by span. The M1 decode keeps one most-confident primary stress and
+leaves words longer than the model limit untouched. (`processAllInternal` remains as the
+pre-1.6 golden-parity seam.)
 
 ## Layout
 
